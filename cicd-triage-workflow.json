@@ -1,0 +1,32 @@
+{
+  "name": "AI-Driven CI/CD Failure Triage & Root-Cause Analyzer",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "cicd-triage",
+        "options": {}
+      },
+      "id": "webhook-jenkins",
+      "name": "Jenkins Build Failure Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const payload = $input.first().json.body || $input.first().json;\nconst trace = payload.stackTrace || '';\n\nlet category = 'General Runtime Error';\nlet probableFix = 'Inspect stack trace and add defensive null/boundary checks.';\n\nif (trace.includes('NullReferenceException')) {\n  category = 'NullReferenceException';\n  probableFix = 'Verify object initialization in MVVM ViewModel / 3D geometry builder before accessing properties.';\n} else if (trace.includes('AssertionException')) {\n  category = 'NUnit Assertion Mismatch';\n  probableFix = 'Compare expected vs actual geometry tolerance values in the NUnit test case.';\n}\n\nreturn [{\n  json: {\n    job: payload.job,\n    commit: payload.commit,\n    failedTest: payload.failedTest,\n    errorCategory: category,\n    aiRootCauseSummary: `Failure in ${payload.failedTest} (Commit: ${payload.commit}). Category: ${category}. Recommended Fix: ${probableFix}`,\n    jiraPayload: {\n      projectKey: 'VISKAR',\n      issueType: 'Bug',\n      summary: `[CI Failure] ${payload.failedTest} - ${category}`,\n      description: `Stack Trace:\\n${trace}\\n\\nSuggested Fix:\\n${probableFix}`\n    }\n  }\n}];"
+      },
+      "id": "triage-analyzer",
+      "name": "Stack Trace & Root-Cause Analyzer",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [500, 300]
+    }
+  ],
+  "connections": {
+    "Jenkins Build Failure Webhook": {
+      "main": [[{ "node": "Stack Trace & Root-Cause Analyzer", "type": "main", "index": 0 }]]
+    }
+  }
+}
